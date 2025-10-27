@@ -1,0 +1,266 @@
+﻿@page
+@model FUNewsManagementSystem.Presentation.Pages.Admin.Accounts.IndexModel
+@{
+    ViewData["Title"] = "Account Management";
+    Layout = "~/Pages/Shared/_AdminLayout.cshtml";
+}
+
+<div class="glass-card p-4 bg-white rounded shadow-sm">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h3 class="fw-bold text-danger mb-0">
+            <i class="fas fa-users"></i> Manage Accounts
+        </h3>
+
+        <button id="btnAdd" class="btn btn-success rounded-pill px-4">
+            <i class="fas fa-user-plus"></i> Add Account
+        </button>
+    </div>
+
+    <div class="table-responsive">
+        @if (Model.Accounts.Any())
+        {
+            <table class="table table-hover table-bordered text-center align-middle">
+                <thead class="table-dark">
+                    <tr>
+                        <th>ID</th>
+                        <th>Name</th>
+                        <th>Email</th>
+                        <th>Role</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="accountTable">
+                    @foreach (var acc in Model.Accounts)
+                    {
+                        <tr>
+                            <td><strong>@acc.AccountId</strong></td>
+                            <td>@acc.AccountName</td>
+                            <td>@acc.AccountEmail</td>
+                            <td>
+                                @switch (acc.AccountRole)
+                                {
+                                    case 0:
+                                        <span class="badge bg-danger">Admin</span>
+                                        ; break;
+                                    case 1:
+                                        <span class="badge bg-info text-dark">Staff</span>
+                                        ; break;
+                                    case 2:
+                                        <span class="badge bg-primary">Lecturer</span>
+                                        ; break;
+                                    default:
+                                        <span class="badge bg-secondary">Unknown</span>
+                                        ; break;
+                                }
+                            </td>
+                            <td>
+                                <button class="btn btn-warning btn-sm btnEdit"
+                                        data-id="@acc.AccountId"
+                                        data-name="@acc.AccountName"
+                                        data-email="@acc.AccountEmail"
+                                        data-role="@acc.AccountRole">
+                                    <i class="fas fa-edit"></i> Edit
+                                </button>
+                                <button class="btn btn-danger btn-sm btnDelete"
+                                        data-id="@acc.AccountId">
+                                    <i class="fas fa-trash"></i> Delete
+                                </button>
+                                <button class="btn btn-secondary btn-sm btnChangePass"
+                                        data-id="@acc.AccountId">
+                                    <i class="fas fa-key"></i> Change Password
+                                </button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+        else
+        {
+            <div class="text-center text-muted py-5">
+                <i class="fas fa-user-slash fa-3x mb-3"></i>
+                <h4>No Accounts Found</h4>
+            </div>
+        }
+    </div>
+</div>
+
+<!-- 🔹 Add/Edit Modal -->
+<div class="modal fade" id="accountModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form id="accountForm">
+                <div class="modal-header bg-danger text-white">
+                    <h5 class="modal-title"><i class="fas fa-user"></i> Manage Account</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" id="accountId" />
+
+                    <div class="mb-3">
+                        <label class="form-label">Name</label>
+                        <input id="accountName" class="form-control" required />
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Email</label>
+                        <input id="accountEmail" type="email" class="form-control" required />
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Password</label>
+                        <input id="accountPassword" type="password" class="form-control"
+                               placeholder="(Leave blank to keep current)" />
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Role</label>
+                        <select id="accountRole" class="form-select">
+                            <option value="0">Admin</option>
+                            <option value="1">Staff</option>
+                            <option value="2">Lecturer</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                        <i class="fas fa-times"></i> Cancel
+                    </button>
+                    <button type="submit" class="btn btn-danger">
+                        <i class="fas fa-save"></i> Save
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- 🔹 Change Password Modal -->
+<div class="modal fade" id="passwordModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form id="passwordForm">
+                <div class="modal-header bg-secondary text-white">
+                    <h5 class="modal-title"><i class="fas fa-key"></i> Change Password</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" id="passAccountId" />
+
+                    <div class="mb-3">
+                        <label class="form-label">New Password</label>
+                        <input id="newPassword" type="password" class="form-control" required />
+                    </div>
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                        <i class="fas fa-times"></i> Cancel
+                    </button>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-check"></i> Update
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        $(function () {
+            const API = {
+                call: async (handler, data) => {
+                    return await $.ajax({
+                        url: `?handler=${handler}`,
+                        type: "POST",
+                        contentType: "application/json",
+                        data: JSON.stringify(data)
+                    });
+                }
+            };
+
+            // 🔹 Add new account
+            $("#btnAdd").click(() => {
+                $("#accountId").val(0);
+                $("#accountName, #accountEmail, #accountPassword").val("");
+                $("#accountRole").val(1);
+                $("#accountModal").modal("show");
+            });
+
+            // 🔹 Edit account
+            $(document).on("click", ".btnEdit", function () {
+                const btn = $(this);
+                $("#accountId").val(btn.data("id"));
+                $("#accountName").val(btn.data("name"));
+                $("#accountEmail").val(btn.data("email"));
+                $("#accountRole").val(btn.data("role"));
+                $("#accountPassword").val("");
+                $("#accountModal").modal("show");
+            });
+
+            // 🔹 Save (Add/Update)
+            $("#accountForm").submit(async function (e) {
+                e.preventDefault();
+                const data = {
+                    AccountId: parseInt($("#accountId").val()) || 0,
+                    AccountName: $("#accountName").val().trim(),
+                    AccountEmail: $("#accountEmail").val().trim(),
+                    AccountPassword: $("#accountPassword").val().trim(),
+                    AccountRole: parseInt($("#accountRole").val())
+                };
+
+                try {
+                    const res = await API.call("Save", data);
+                    if (res.success) {
+                        toastr.success("✅ Account saved successfully!");
+                        location.reload();
+                    } else toastr.error(res.message);
+                } catch (err) {
+                    toastr.error("⚠️ " + (err.responseJSON?.message || err.statusText));
+                }
+            });
+
+            // 🔹 Delete account
+            $(document).on("click", ".btnDelete", async function () {
+                if (!confirm("⚠️ Delete this account?")) return;
+                const id = $(this).data("id");
+                try {
+                    const res = await API.call("Delete", { Id: id });
+                    if (res.success) {
+                        toastr.warning("🗑️ Account deleted!");
+                        location.reload();
+                    } else toastr.error(res.message);
+                } catch (err) {
+                    toastr.error("⚠️ Server error");
+                }
+            });
+
+            // 🔹 Change password
+            $(document).on("click", ".btnChangePass", function () {
+                $("#passAccountId").val($(this).data("id"));
+                $("#newPassword").val("");
+                $("#passwordModal").modal("show");
+            });
+
+            $("#passwordForm").submit(async function (e) {
+                e.preventDefault();
+                const data = {
+                    Id: parseInt($("#passAccountId").val()) || 0,
+                    NewPassword: $("#newPassword").val().trim()
+                };
+
+                try {
+                    const res = await API.call("ChangePassword", data);
+                    if (res.success) {
+                        toastr.success("🔐 Password updated successfully!");
+                        $("#passwordModal").modal("hide");
+                    } else toastr.error(res.message);
+                } catch (err) {
+                    toastr.error("⚠️ " + (err.responseJSON?.message || err.statusText));
+                }
+            });
+        });
+    </script>
+}

@@ -1,0 +1,149 @@
+﻿@page
+@model FUNewsManagementSystem.Presentation.Pages.Staff.Tags.IndexModel
+@{
+    ViewData["Title"] = "Tag Management";
+    Layout = "_StaffLayout";
+}
+
+<div class="glass-card p-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <button id="btnAdd" class="btn btn-success rounded-pill px-4">
+            <i class="fas fa-plus-circle"></i> Add Tag
+        </button>
+        <input type="text" id="searchBox" class="form-control w-25 rounded-pill" placeholder="🔍 Search..." />
+    </div>
+
+    <table class="table table-hover text-center align-middle" id="tagTable">
+        <thead class="table-dark">
+            <tr>
+                <th>ID</th>
+                <th>Name</th>
+                <th>Note</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var t in Model.Tags)
+            {
+                <tr>
+                    <td>@t.TagId</td>
+                    <td>@t.TagName</td>
+                    <td>@t.Note</td>
+                    <td>
+                        <button class="btn btn-warning btn-sm btnEdit" data-id="@t.TagId" data-name="@t.TagName" data-note="@t.Note">
+                            <i class="fas fa-edit"></i> Edit
+                        </button>
+                        <button class="btn btn-danger btn-sm btnDelete" data-id="@t.TagId">
+                            <i class="fas fa-trash"></i> Delete
+                        </button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+
+<!-- Modal -->
+<div class="modal fade" id="tagModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form id="tagForm">
+                <div class="modal-header bg-primary text-white">
+                    <h5 class="modal-title" id="modalTitle">Add Tag</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" id="tagId" />
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Name</label>
+                        <input type="text" id="tagName" class="form-control rounded-pill" required />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Note</label>
+                        <textarea id="tagNote" class="form-control rounded-4" rows="3"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        $(function () {
+            const API = {
+                call: async (handler, data) => {
+                    return await $.ajax({
+                        url: `?handler=${handler}`,
+                        type: 'POST',
+                        contentType: 'application/json',
+                        data: JSON.stringify(data)
+                    });
+                }
+            };
+
+            // Add
+            $('#btnAdd').click(() => {
+                $('#tagId').val(0);
+                $('#tagName, #tagNote').val('');
+                $('#modalTitle').text('Add Tag');
+                $('#tagModal').modal('show');
+            });
+
+            // Edit
+            $(document).on('click', '.btnEdit', function () {
+                const t = $(this);
+                $('#tagId').val(t.data('id'));
+                $('#tagName').val(t.data('name'));
+                $('#tagNote').val(t.data('note'));
+                $('#modalTitle').text('Edit Tag');
+                $('#tagModal').modal('show');
+            });
+
+            // Save
+            $('#tagForm').submit(async function (e) {
+                e.preventDefault();
+                const data = {
+                    TagId: parseInt($('#tagId').val()) || 0,
+                    TagName: $('#tagName').val().trim(),
+                    Note: $('#tagNote').val().trim()
+                };
+
+                try {
+                    const res = await API.call('Save', data);
+                    if (res.success) {
+                        alert('✅ Tag saved successfully!');
+                        location.reload();
+                    } else alert('❌ ' + res.message);
+                } catch (err) {
+                    alert('⚠️ Error: ' + (err.responseJSON?.message || err.statusText));
+                }
+            });
+
+            // Delete
+            $(document).on('click', '.btnDelete', async function () {
+                if (!confirm('Delete this tag?')) return;
+                const id = $(this).data('id');
+                try {
+                    const res = await API.call('Delete', { id });
+                    if (res.success) { alert('✅ Deleted!'); location.reload(); }
+                    else alert('❌ ' + res.message);
+                } catch (err) {
+                    alert('⚠️ Server error.');
+                }
+            });
+
+            // Search
+            $('#searchBox').on('input', function () {
+                const keyword = $(this).val().toLowerCase();
+                $('#tagTable tr').each(function () {
+                    $(this).toggle($(this).text().toLowerCase().includes(keyword));
+                });
+            });
+        });
+    </script>
+}

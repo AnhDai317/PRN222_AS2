@@ -1,0 +1,294 @@
+﻿@page
+@model FUNewsManagementSystem.Presentation.Pages.Staff.Categories.IndexModel
+@{
+    ViewData["Title"] = "Category Management";
+    Layout = "~/Pages/Shared/_StaffLayout.cshtml";
+}
+
+<div class="glass-card">
+    <div class="content-area">
+        <div class="action-bar d-flex justify-content-between align-items-center mb-4">
+            <button id="btnAdd" class="btn btn-success btn-lg rounded-pill px-4">
+                <i class="fas fa-plus-circle"></i> Add New Category
+            </button>
+            <div class="search-box">
+                <input type="text" id="searchBox" class="form-control rounded-pill px-3"
+                       placeholder="🔍 Search categories..." />
+            </div>
+        </div>
+
+        <div class="data-table">
+            @if (Model.Categories.Any())
+            {
+                <table class="table table-hover table-bordered text-center align-middle mb-0">
+                    <thead class="table-dark">
+                        <tr>
+                            <th width="60">ID</th>
+                            <th>Category Name</th>
+                            <th>Description</th>
+                            <th>Parent</th>
+                            <th>Status</th>
+                            <th width="90">Articles</th>
+                            <th width="180">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tableBody">
+                        @foreach (var cat in Model.Categories)
+                        {
+                            <tr>
+                                <td><strong>#@cat.CategoryId</strong></td>
+                                <td>@cat.CategoryName</td>
+                                <td class="text-start">@cat.CategoryDescription</td>
+                                <td>
+                                    @(cat.ParentCategory != null ? cat.ParentCategory.CategoryName : "— Root —")
+                                </td>
+                                <td>
+                                    @if (cat.IsActive == true)
+                                    {
+                                        <button class="btn btn-sm btn-success btnToggle"
+                                                data-id="@cat.CategoryId">
+                                            <i class="fas fa-check"></i> Active
+                                        </button>
+                                    }
+                                    else
+                                    {
+                                        <button class="btn btn-sm btn-secondary btnToggle"
+                                                data-id="@cat.CategoryId">
+                                            <i class="fas fa-ban"></i> Inactive
+                                        </button>
+                                    }
+                                </td>
+                                <td><span class="badge bg-info">@cat.ArticleCount</span></td>
+                                <td class="action-buttons">
+                                    <button class="btn btn-warning btn-sm btnEdit"
+                                            data-id="@cat.CategoryId"
+                                            data-name="@cat.CategoryName"
+                                            data-desc="@cat.CategoryDescription"
+                                            data-parent="@(cat.ParentCategoryId ?? 0)"
+                                            data-active="@(cat.IsActive ?? false)">
+                                        <i class="fas fa-edit"></i> Edit
+                                    </button>
+                                    <button class="btn btn-danger btn-sm btnDelete"
+                                            data-id="@cat.CategoryId">
+                                        <i class="fas fa-trash"></i> Delete
+                                    </button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
+            else
+            {
+                <div class="empty-state text-center py-5 text-muted">
+                    <i class="fas fa-folder-open fa-3x mb-3"></i>
+                    <h4>No Categories Yet</h4>
+                    <p>Click "Add New Category" to get started</p>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+<!-- Modal Add/Edit -->
+<div class="modal fade" id="categoryModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content border-0 shadow-lg">
+            <form id="categoryForm">
+                <div class="modal-header bg-gradient text-white"
+                     style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%)">
+                    <h5 class="modal-title" id="modalTitle">
+                        <i class="fas fa-folder-plus"></i> Add New Category
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+
+                <div class="modal-body p-4">
+                    <input type="hidden" id="catId" />
+
+                    <div class="mb-3">
+                        <label class="form-label fw-bold"><i class="fas fa-font"></i> Category Name</label>
+                        <input type="text" id="catName" class="form-control rounded-pill px-3" required />
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-bold"><i class="fas fa-align-left"></i> Description</label>
+                        <textarea id="catDesc" class="form-control rounded-4" rows="3" required></textarea>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-bold"><i class="fas fa-sitemap"></i> Parent Category</label>
+                        <select id="catParent" class="form-select rounded-pill">
+                            <option value="0">— None (Root Category) —</option>
+                            @foreach (var cat in Model.Categories.Where(c => c.ParentCategoryId == null))
+                            {
+                                <option value="@cat.CategoryId">@cat.CategoryName</option>
+                            }
+                        </select>
+                    </div>
+
+                    <div class="form-check form-switch mt-3">
+                        <input type="checkbox" id="catActive" class="form-check-input" checked />
+                        <label class="form-check-label fw-bold">
+                            <i class="fas fa-toggle-on"></i> Active Status
+                        </label>
+                    </div>
+                </div>
+
+                <div class="modal-footer border-0">
+                    <button type="button" class="btn btn-secondary rounded-pill px-4" data-bs-dismiss="modal">
+                        <i class="fas fa-times"></i> Cancel
+                    </button>
+                    <button type="submit" class="btn btn-primary rounded-pill px-4">
+                        <i class="fas fa-save"></i> Save
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.css" rel="stylesheet" />
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.js"></script>
+    <script>
+        $(function () {
+            // ======== AJAX HANDLERS ========
+            const API = {
+                call: async (handler, data) => {
+                    return await $.ajax({
+                        url: `?handler=${handler}`,
+                        type: 'POST',
+                        contentType: 'application/json',
+                        data: JSON.stringify(data)
+                    });
+                }
+            };
+
+            $('#btnAdd').click(() => {
+                $('#catId').val(0);
+                $('#catName').val('');
+                $('#catDesc').val('');
+                $('#catParent').val(0);
+                $('#catActive').prop('checked', true);
+                $('#modalTitle').html('<i class="fas fa-folder-plus"></i> Add New Category');
+                $('#categoryModal').modal('show');
+            });
+
+            $(document).on('click', '.btnEdit', function () {
+                const btn = $(this);
+                $('#catId').val(btn.data('id'));
+                $('#catName').val(btn.data('name'));
+                $('#catDesc').val(btn.data('desc'));
+                $('#catParent').val(btn.data('parent'));
+                $('#catActive').prop('checked', btn.data('active'));
+                $('#modalTitle').html('<i class="fas fa-edit"></i> Edit Category');
+                $('#categoryModal').modal('show');
+            });
+
+            $('#categoryForm').submit(async function (e) {
+                e.preventDefault();
+                const parentVal = parseInt($('#catParent').val());
+                const data = {
+                    CategoryId: parseInt($('#catId').val()) || 0,
+                    CategoryName: $('#catName').val().trim(),
+                    CategoryDescription: $('#catDesc').val().trim(),
+                    ParentCategoryId: parentVal > 0 ? parentVal : null,
+                    IsActive: $('#catActive').is(':checked')
+                };
+
+                try {
+                    const res = await API.call('Save', data);
+                    if (res.success) toastr.success('✅ Category saved successfully!');
+                    else toastr.error('❌ ' + res.message);
+                } catch (err) {
+                    toastr.error('⚠️ Error: ' + (err.responseJSON?.message || err.statusText));
+                }
+            });
+
+            $(document).on('click', '.btnDelete', async function () {
+                if (!confirm('⚠️ Are you sure you want to delete this category?')) return;
+                const id = $(this).data('id');
+                try {
+                    const res = await API.call('Delete', { id });
+                    if (res.success) toastr.warning('🗑️ Category deleted!');
+                    else toastr.error('❌ ' + res.message);
+                } catch (err) {
+                    toastr.error('⚠️ ' + (err.responseJSON?.message || err.statusText));
+                }
+            });
+
+            $(document).on('click', '.btnToggle', async function () {
+                const id = $(this).data('id');
+                try {
+                    const res = await API.call('Toggle', { id });
+                    if (res.success) toastr.info('🔁 Category status changed!');
+                    else toastr.error('❌ ' + res.message);
+                } catch (err) {
+                    toastr.error('⚠️ Server error');
+                }
+            });
+
+            $('#searchBox').on('input', function () {
+                const keyword = $(this).val().toLowerCase();
+                $('#tableBody tr').each(function () {
+                    $(this).toggle($(this).text().toLowerCase().includes(keyword));
+                });
+            });
+
+            // ======== SIGNALR LISTENER ========
+                   if (typeof connection !== "undefined") {
+            connection.on("CategoryChanged", (action, payload) => {
+                switch (action) {
+                    case "added":
+                        toastr.success(`📂 New category "${payload.categoryName}" added!`);
+                        $("#tableBody").append(`
+                            <tr>
+                                <td><strong>#${payload.categoryId}</strong></td>
+                                <td>${payload.categoryName}</td>
+                                <td class="text-start">New category</td>
+                                <td>— Root —</td>
+                                <td>
+                                    <button class="btn btn-sm btn-success btnToggle" data-id="${payload.categoryId}">
+                                        <i class="fas fa-check"></i> Active
+                                    </button>
+                                </td>
+                                <td><span class="badge bg-info">0</span></td>
+                                <td>
+                                    <button class="btn btn-warning btn-sm btnEdit"
+                                        data-id="${payload.categoryId}"
+                                        data-name="${payload.categoryName}"
+                                        data-desc="New category"
+                                        data-parent="0"
+                                        data-active="true">
+                                        <i class="fas fa-edit"></i> Edit
+                                    </button>
+                                    <button class="btn btn-danger btn-sm btnDelete"
+                                        data-id="${payload.categoryId}">
+                                        <i class="fas fa-trash"></i> Delete
+                                    </button>
+                                </td>
+                            </tr>
+                        `);
+                        $("#catParent").append(`<option value="${payload.categoryId}">${payload.categoryName}</option>`);
+                        break;
+
+                    case "deleted":
+                        toastr.warning(`🗑️ Category #${payload.id} deleted!`);
+                        $(`#tableBody tr:has(td strong:contains("#${payload.id}"))`).remove();
+                        $(`#catParent option[value='${payload.id}']`).remove();
+                        break;
+
+                    case "updated":
+                        toastr.info(`✏️ Category "${payload.categoryName}" updated!`);
+                        break;
+
+                    case "toggled":
+                        toastr.info("🔁 Category status changed!");
+                        break;
+                }
+            });
+        }
+          });
+    </script>
+}

@@ -1,0 +1,278 @@
+﻿@page
+@model FUNewsManagementSystem.Presentation.Pages.Staff.NewsArticles.IndexModel
+@{
+    ViewData["Title"] = "News Articles Management";
+    Layout = "_StaffLayout";
+}
+
+<div class="glass-card p-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <button id="btnAdd" class="btn btn-success rounded-pill px-4">
+            <i class="fas fa-plus-circle"></i> Add New Article
+        </button>
+
+        <div class="search-box">
+            <input type="text" id="searchBox" class="form-control rounded-pill px-3"
+                   placeholder="🔍 Search articles..." />
+        </div>
+    </div>
+
+    <div class="data-table">
+        @if (Model.Articles.Any())
+        {
+            <table class="table table-hover table-bordered text-center align-middle mb-0">
+                <thead class="table-dark">
+                    <tr>
+                        <th>ID</th>
+                        <th>Title</th>
+                        <th>Category</th>
+                        <th>Tags</th>
+                        <th>Author</th>
+                        <th>Status</th>
+                        <th>Created</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="articleTable">
+                    @foreach (var a in Model.Articles)
+                    {
+                        <tr>
+                            <td><strong>#@a.NewsArticleId</strong></td>
+                            <td class="text-start">@a.NewsTitle</td>
+                            <td>@a.Category?.CategoryName</td>
+                            <td>
+                                @if (a.NewsTags.Any())
+                                {
+                                    foreach (var t in a.NewsTags)
+                                    {
+                                        <span class="badge bg-info text-dark me-1">@t.Tag?.TagName</span>
+                                    }
+                                }
+                                else
+                                {
+                                    <span class="text-muted">No tags</span>
+                                }
+                            </td>
+                            <td>@a.CreatedBy?.AccountName</td>
+                            <td>
+                                @if (a.NewsStatus == true)
+                                {
+                                    <span class="badge bg-success">Published</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-secondary">Draft</span>
+                                }
+                            </td>
+                            <td>@a.CreatedDate?.ToString("dd/MM/yyyy")</td>
+                            <td>
+                                <button class="btn btn-warning btn-sm btnEdit"
+                                        data-id="@a.NewsArticleId"
+                                        data-title="@a.NewsTitle"
+                                        data-headline="@a.Headline"
+                                        data-content="@a.NewsContent"
+                                        data-cat="@a.CategoryId"
+                                        data-status="@a.NewsStatus"
+                                        data-tags="@string.Join(',', a.NewsTags.Select(t => t.TagID))">
+                                    <i class="fas fa-edit"></i> Edit
+                                </button>
+
+                                <button class="btn btn-danger btn-sm btnDelete"
+                                        data-id="@a.NewsArticleId">
+                                    <i class="fas fa-trash"></i> Delete
+                                </button>
+
+                                <!-- ✅ Nút View Detail -->
+                                <a href="/Staff/NewsArticles/Detail/@a.NewsArticleId"
+                                   class="btn btn-info btn-sm">
+                                    <i class="fas fa-eye"></i> View
+                                </a>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+        else
+        {
+            <div class="text-center py-5 text-muted">
+                <i class="fas fa-newspaper fa-3x mb-3"></i>
+                <h4>No Articles Yet</h4>
+                <p>Click "Add New Article" to get started</p>
+            </div>
+        }
+    </div>
+</div>
+
+<!-- 📰 Add/Edit Modal -->
+<div class="modal fade" id="articleModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content border-0 shadow-lg">
+            <form id="articleForm">
+                <div class="modal-header bg-primary text-white">
+                    <h5 class="modal-title" id="modalTitle">
+                        <i class="fas fa-newspaper"></i> Add New Article
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+
+                <div class="modal-body">
+                    <input type="hidden" id="articleId" />
+
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Title</label>
+                        <input type="text" id="articleTitle" class="form-control rounded-pill px-3" required />
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Headline</label>
+                        <input type="text" id="articleHeadline" class="form-control rounded-pill px-3" required />
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Category</label>
+                        <select id="articleCategory" class="form-select rounded-pill">
+                            @foreach (var cat in Model.Categories)
+                            {
+                                <option value="@cat.CategoryId">@cat.CategoryName</option>
+                            }
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Tags</label>
+                        <select id="articleTags" class="form-select" multiple>
+                            @foreach (var tag in Model.Tags)
+                            {
+                                <option value="@tag.TagId">@tag.TagName</option>
+                            }
+                        </select>
+                        <small class="text-muted">Hold Ctrl (Windows) or Cmd (Mac) to select multiple tags.</small>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Content</label>
+                        <textarea id="articleContent" class="form-control rounded-4" rows="5"></textarea>
+                    </div>
+
+                    <div class="form-check form-switch">
+                        <input type="checkbox" id="articleStatus" class="form-check-input" />
+                        <label class="form-check-label fw-bold">Published</label>
+                    </div>
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                        <i class="fas fa-times"></i> Cancel
+                    </button>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-save"></i> Save
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.css" rel="stylesheet" />
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.js"></script>
+
+    <script>
+        if (typeof connection !== "undefined") {
+            connection.on("ArticleEvent", (action, payload) => {
+                switch (action) {
+                    case "created":
+                        toastr.success(`📰 New article published by ${payload.author}: "${payload.title}"`);
+                        break;
+                    case "updated":
+                        toastr.info(`✏️ Article updated: "${payload.title}"`);
+                        break;
+                    case "deleted":
+                        toastr.warning(`⚠️ An article was deleted.`);
+                        break;
+                }
+            });
+        }
+
+        $(function () {
+            const API = {
+                call: async (handler, data) => {
+                    return await $.ajax({
+                        url: `?handler=${handler}`,
+                        type: 'POST',
+                        contentType: 'application/json',
+                        data: JSON.stringify(data)
+                    });
+                }
+            };
+
+            $('#btnAdd').click(() => {
+                $('#articleId').val(0);
+                $('#articleTitle, #articleHeadline, #articleContent').val('');
+                $('#articleCategory').val($('#articleCategory option:first').val());
+                $('#articleTags').val([]);
+                $('#articleStatus').prop('checked', false);
+                $('#modalTitle').html('<i class="fas fa-newspaper"></i> Add New Article');
+                $('#articleModal').modal('show');
+            });
+
+            $(document).on('click', '.btnEdit', function () {
+                const a = $(this);
+                $('#articleId').val(a.data('id'));
+                $('#articleTitle').val(a.data('title'));
+                $('#articleHeadline').val(a.data('headline'));
+                $('#articleContent').val(a.data('content'));
+                $('#articleCategory').val(a.data('cat'));
+                $('#articleStatus').prop('checked', a.data('status') === true || a.data('status') === "true");
+                const tagList = a.data('tags')?.toString().split(',').map(Number) || [];
+                $('#articleTags').val(tagList);
+                $('#modalTitle').html('<i class="fas fa-edit"></i> Edit Article');
+                $('#articleModal').modal('show');
+            });
+
+            $('#articleForm').submit(async function (e) {
+                e.preventDefault();
+                const data = {
+                    NewsArticleId: parseInt($('#articleId').val()) || 0,
+                    NewsTitle: $('#articleTitle').val().trim(),
+                    Headline: $('#articleHeadline').val().trim(),
+                    NewsContent: $('#articleContent').val().trim(),
+                    CategoryId: parseInt($('#articleCategory').val()),
+                    NewsStatus: $('#articleStatus').is(':checked'),
+                    TagIds: $('#articleTags').val()?.map(x => parseInt(x)) || []
+                };
+
+                try {
+                    const res = await API.call('Save', data);
+                    if (res.success) {
+                        toastr.success('✅ Article saved successfully!');
+                        location.reload();
+                    } else toastr.error('❌ ' + res.message);
+                } catch (err) {
+                    toastr.error('⚠️ Error: ' + (err.responseJSON?.message || err.statusText));
+                }
+            });
+
+            $(document).on('click', '.btnDelete', async function () {
+                if (!confirm('⚠️ Delete this article?')) return;
+                const id = $(this).data('id');
+                try {
+                    const res = await API.call('Delete', { id });
+                    if (res.success) { toastr.warning('🗑️ Deleted!'); location.reload(); }
+                    else toastr.error('❌ ' + res.message);
+                } catch (err) {
+                    toastr.error('⚠️ Server error.');
+                }
+            });
+
+            $('#searchBox').on('input', function () {
+                const keyword = $(this).val().toLowerCase();
+                $('#articleTable tr').each(function () {
+                    $(this).toggle($(this).text().toLowerCase().includes(keyword));
+                });
+            });
+        });
+    </script>
+}
+

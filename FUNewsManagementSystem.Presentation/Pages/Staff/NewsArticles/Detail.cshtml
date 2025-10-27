@@ -1,0 +1,136 @@
+﻿@page "{id:int}"
+@using Microsoft.AspNetCore.Http
+@model FUNewsManagementSystem.Presentation.Pages.Staff.NewsArticles.DetailModel
+@{
+    ViewData["Title"] = "Article Detail";
+    Layout = "_StaffLayout";
+}
+
+<div class="glass-card p-4">
+    @if (Model.Article == null)
+    {
+        <div class="text-center text-danger py-5">
+            <h4>Article not found.</h4>
+        </div>
+    }
+    else
+    {
+        <h2 class="fw-bold mb-2">@Model.Article.NewsTitle</h2>
+        <h5 class="text-muted">@Model.Article.Headline</h5>
+        <p class="text-secondary mb-2">
+            Category: <strong>@Model.Article.Category?.CategoryName</strong>
+            • Created by: <strong>@Model.Article.CreatedBy?.AccountName</strong>
+            • Date: @Model.Article.CreatedDate?.ToString("dd/MM/yyyy")
+        </p>
+        <hr />
+        <div class="article-content mb-5" style="white-space: pre-line;">
+            @Model.Article.NewsContent
+        </div>
+
+        <div class="mb-4">
+            <h6><i class="fas fa-tags"></i> Tags:</h6>
+            @if (Model.Article.NewsTags.Any())
+            {
+                foreach (var t in Model.Article.NewsTags)
+                {
+                    <span class="badge bg-info text-dark me-1">@t.Tag?.TagName</span>
+                }
+            }
+            else
+            {
+                <span class="text-muted">No tags</span>
+            }
+        </div>
+
+        <hr />
+
+        <!-- 🗨️ Realtime Comment Panel -->
+        <div id="commentSection">
+            <h4><i class="fas fa-comments"></i> Discussion</h4>
+            <div id="commentsBox" class="border rounded-4 p-3 bg-white mb-3" style="height: 350px; overflow-y: auto;">
+                <div id="commentList" class="small text-secondary">💬 No comments yet...</div>
+            </div>
+
+            <div class="input-group">
+                <input type="text" id="commentInput" class="form-control rounded-pill" placeholder="Write a comment... (supports *markdown*, emojis 😄, and @@mentions)" />
+                <button id="btnSendComment" class="btn btn-primary rounded-pill ms-2 px-4">
+                    <i class="fas fa-paper-plane"></i> Send
+                </button>
+            </div>
+        </div>
+    }
+</div>
+
+@section Scripts {
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/7.0.5/signalr.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+
+    <script>
+        const articleId = @Model.Article?.NewsArticleId ?? 0;
+        const user = '@(HttpContext.Session.GetString("AccountName") ?? "Guest")';
+
+        const commentConnection = new signalR.HubConnectionBuilder()
+            .withUrl(`/commentHub?articleId=${articleId}&user=${encodeURIComponent(user)}`)
+            .withAutomaticReconnect()
+            .build();
+
+        // 🧩 Khi nhận toàn bộ comment cũ (load từ DB)
+        commentConnection.on("LoadOldComments", (comments) => {
+            $("#commentList").html("");
+            if (comments.length === 0) {
+                $("#commentList").html('<div class="text-muted small">💬 No comments yet...</div>');
+                return;
+            }
+            comments.forEach(c => {
+                $("#commentList").append(`
+                    <div class="border-bottom pb-2 mb-2">
+                        <strong>${c.author}</strong> <small class="text-muted">${c.time}</small><br/>
+                        <span>${marked.parseInline(c.msg)}</span>
+                    </div>
+                `);
+            });
+            $("#commentsBox").scrollTop($("#commentsBox")[0].scrollHeight);
+        });
+
+        // 🟢 Khi nhận bình luận mới
+        commentConnection.on("ReceiveComment", (author, msg, time) => {
+            $("#commentList").append(`
+                <div class="border-bottom pb-2 mb-2">
+                    <strong>${author}</strong> <small class="text-muted">${time}</small><br/>
+                    <span>${marked.parseInline(msg)}</span>
+                </div>
+            `);
+            $("#commentsBox").scrollTop($("#commentsBox")[0].scrollHeight);
+        });
+
+        // 👋 Khi ai đó join
+        commentConnection.on("UserJoined", (username) => {
+            $("#commentList").append(`<div class="text-muted small">👋 <em>${username} joined the discussion.</em></div>`);
+        });
+
+        // 🔴 Khi comment bị xoá (Admin)
+        commentConnection.on("CommentDeleted", (msg) => {
+            toastr.warning(msg);
+        });
+
+        // 🟡 Gửi bình luận
+        $("#btnSendComment").click(async () => {
+            const msg = $("#commentInput").val().trim();
+            if (!msg) return;
+
+            const now = new Date();
+            await commentConnection.invoke("SendComment", articleId, user, msg, now);
+            $("#commentInput").val("");
+        });
+
+        // Enter = gửi
+        $("#commentInput").keypress(e => {
+            if (e.which === 13) $("#btnSendComment").click();
+        });
+
+        // 🚀 Kết nối hub
+        commentConnection.start()
+            .then(() => console.log("✅ Connected to CommentHub"))
+            .catch(err => console.error("❌ CommentHub error:", err));
+    </script>
+}

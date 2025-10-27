@@ -1,0 +1,165 @@
+﻿@page
+@model FUNewsManagementSystem.Presentation.Pages.Admin.Dashboard.IndexModel
+@{
+    ViewData["Title"] = "Realtime Dashboard";
+    Layout = "~/Pages/Shared/_AdminLayout.cshtml";
+}
+
+<div class="container my-4">
+    <h3 class="fw-bold text-primary mb-4">
+        <i class="fas fa-chart-line me-2"></i> Realtime Dashboard
+    </h3>
+
+    <div class="row text-center mb-4">
+        <div class="col-md-3">
+            <div class="card p-3 shadow-sm border-primary border-start border-4">
+                <div class="fw-bold text-primary">Articles</div>
+                <div id="countArticles" class="display-6">@Model.ArticleCount</div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card p-3 shadow-sm border-success border-start border-4">
+                <div class="fw-bold text-success">Accounts</div>
+                <div id="countAccounts" class="display-6">@Model.AccountCount</div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card p-3 shadow-sm border-warning border-start border-4">
+                <div class="fw-bold text-warning">Categories</div>
+                <div id="countCategories" class="display-6">@Model.CategoryCount</div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card p-3 shadow-sm border-danger border-start border-4">
+                <div class="fw-bold text-danger">Comments</div>
+                <div id="countComments" class="display-6">@Model.CommentCount</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="text-center mb-3">
+        <button class="btn btn-outline-primary btn-sm" id="btnBar">Bar</button>
+        <button class="btn btn-outline-success btn-sm" id="btnPie">Pie</button>
+        <button class="btn btn-outline-warning btn-sm" id="btnLine">Line</button>
+    </div>
+
+    <div class="card p-4 shadow-sm">
+        <canvas id="dashboardChart" height="130"></canvas>
+    </div>
+</div>
+
+@section Scripts {
+    <!-- ✅ Chart.js CDN (đã thêm vào đây) -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/7.0.5/signalr.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.js"></script>
+
+    <script>
+        document.addEventListener("DOMContentLoaded", function () {
+            // 🧮 Dữ liệu ban đầu từ server
+            let counts = {
+                articles: @Model.ArticleCount,
+                accounts: @Model.AccountCount,
+                categories: @Model.CategoryCount,
+                comments: @Model.CommentCount
+            };
+
+            console.log("✅ Initial counts:", counts);
+
+            // 🎨 Chart setup
+            const ctx = document.getElementById('dashboardChart').getContext('2d');
+            let currentType = 'bar';
+
+            const chartConfig = {
+                type: currentType,
+                data: {
+                    labels: ['Articles', 'Accounts', 'Categories', 'Comments'],
+                    datasets: [{
+                        label: 'Total Counts',
+                        data: [
+                            counts.articles,
+                            counts.accounts,
+                            counts.categories,
+                            counts.comments
+                        ],
+                        backgroundColor: [
+                            'rgba(54, 162, 235, 0.6)',
+                            'rgba(75, 192, 192, 0.6)',
+                            'rgba(255, 206, 86, 0.6)',
+                            'rgba(255, 99, 132, 0.6)'
+                        ],
+                        borderColor: [
+                            'rgba(54, 162, 235, 1)',
+                            'rgba(75, 192, 192, 1)',
+                            'rgba(255, 206, 86, 1)',
+                            'rgba(255, 99, 132, 1)'
+                        ],
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        legend: { display: false },
+                        title: {
+                            display: true,
+                            text: 'System Overview'
+                        }
+                    },
+                    scales: {
+                        y: { beginAtZero: true }
+                    }
+                }
+            };
+
+            let chart = new Chart(ctx, chartConfig);
+
+            // 🧩 Cập nhật thống kê + biểu đồ
+            function updateDashboard(payload) {
+                counts = { ...counts, ...payload };
+
+                $("#countArticles").text(counts.articles);
+                $("#countAccounts").text(counts.accounts);
+                $("#countCategories").text(counts.categories);
+                $("#countComments").text(counts.comments);
+
+                chart.data.datasets[0].data = [
+                    counts.articles,
+                    counts.accounts,
+                    counts.categories,
+                    counts.comments
+                ];
+                chart.update();
+            }
+
+            // 🔁 Đổi loại biểu đồ
+            function changeChartType(type) {
+                if (type === currentType) return;
+                currentType = type;
+                chart.destroy();
+                chartConfig.type = type;
+                chart = new Chart(ctx, chartConfig);
+            }
+
+            $("#btnBar").click(() => changeChartType('bar'));
+            $("#btnPie").click(() => changeChartType('pie'));
+            $("#btnLine").click(() => changeChartType('line'));
+
+            // ⚡ SignalR connection
+            const connection = new signalR.HubConnectionBuilder()
+                .withUrl("/notificationHub?role=admin")
+                .withAutomaticReconnect()
+                .build();
+
+            connection.on("AdminDashboardEvent", (type, payload) => {
+                console.log("📡 AdminDashboardEvent:", type, payload);
+                if (payload) updateDashboard(payload);
+                toastr.info(`Dashboard updated (${type})`);
+            });
+
+            connection.start()
+                .then(() => console.log("✅ Connected to NotificationHub"))
+                .catch(err => console.error("❌ SignalR error:", err));
+        });
+    </script>
+}
